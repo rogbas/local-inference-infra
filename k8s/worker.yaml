@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-cpu
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 1200
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vllm-cpu
+  template:
+    metadata:
+      labels:
+        app: vllm-cpu
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+      automountServiceAccountToken: false
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai-cpu@sha256:b520027f79d524e7254b7cb652efbf8f8e05fa792df650c3f3e382a708f889f9
+          args:
+            - Qwen/Qwen2.5-0.5B-Instruct
+            - --revision=7ae557604adf67be50417f59c2c2f167def9a775
+            - --served-model-name=lab
+            - --host=0.0.0.0
+            - --port=8000
+            - --dtype=float32
+            - --max-model-len=2048
+            - --max-num-seqs=4
+            - --enforce-eager
+          env:
+            - {name: HF_HOME, value: /cache}
+            - {name: VLLM_CPU_KVCACHE_SPACE, value: "2"}
+            - {name: VLLM_CPU_OMP_THREADS_BIND, value: "0-3"}
+          securityContext:
+            capabilities:
+              add: [SYS_NICE]
+            seccompProfile:
+              type: Unconfined
+          resources:
+            requests: {cpu: "4", memory: 6Gi}
+            limits: {cpu: "4", memory: 12Gi}
+          ports:
+            - {name: http, containerPort: 8000}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: cache, mountPath: /cache}
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        - name: cache
+          persistentVolumeClaim: {claimName: model-cache}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 1Gi}

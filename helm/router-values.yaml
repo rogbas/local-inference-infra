@@ -1,0 +1,14 @@
+router:
+  modelServers:
+    matchLabels:
+      app: vllm-cpu
+    targetPorts:
+      - number: 8000
+  epp:
+    resources:
+      requests: {cpu: 250m, memory: 256Mi}
+      limits: {memory: 1Gi}
+  proxy:
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {memory: 512Mi}
