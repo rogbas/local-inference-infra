@@ -1,4 +1,4 @@
-# Local inference lab for a 64 GB Apple Silicon Mac
+# Local inference lab for a Apple Silicon Mac
 
 Start with a single K3s node in a dedicated Colima profile. A request goes from your Mac through a loopback port-forward to Envoy. The llm-d endpoint picker selects a ready vLLM worker from the Kubernetes InferencePool. The worker generates tokens on the VM's ARM CPUs. One replica lets you learn the request path, inspect the pool and watch model startup before experimenting with scheduling across replicas. [llm-d router](https://github.com/llm-d/llm-d-router/tree/v1.0.0/config/charts) · [vLLM CPU backend](https://docs.vllm.ai/en/stable/getting_started/installation/cpu/)
 
