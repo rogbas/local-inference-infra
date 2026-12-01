@@ -1,0 +1,152 @@
+{
+  "uid": "inference-lab",
+  "title": "Inference Lab",
+  "schemaVersion": 39,
+  "editable": false,
+  "time": {"from": "now-30m", "to": "now"},
+  "refresh": "5s",
+  "templating": {
+    "list": [
+      {
+        "name": "run_id",
+        "label": "Benchmark run",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "inference-prometheus"},
+        "refresh": 2,
+        "query": {"query": "label_values(inference_benchmark_completion_ratio, run_id)", "refId": "StandardVariableQuery"}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Completion rate",
+      "description": "Successful streams divided by attempted requests.",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "inference-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "noValue": "N/A", "decimals": 2}, "overrides": []},
+      "options": {"colorMode": "none", "graphMode": "none"},
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "expr": "last_over_time(inference_benchmark_completion_ratio{run_id=\"$run_id\"}[$__range])"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Completions per second",
+      "description": "Successful streams divided by benchmark wall time.",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "inference-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "reqps", "noValue": "N/A", "decimals": 2}, "overrides": []},
+      "options": {"colorMode": "none", "graphMode": "none"},
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "expr": "last_over_time(inference_benchmark_completions_per_second{run_id=\"$run_id\"}[$__range])"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "p95 time to first token",
+      "description": "Client-observed time to the first content or reasoning delta across successful streams.",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "inference-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s", "noValue": "N/A", "decimals": 2}, "overrides": []},
+      "options": {"colorMode": "none", "graphMode": "none"},
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "expr": "last_over_time(inference_benchmark_ttft_p95_seconds{run_id=\"$run_id\"}[$__range])"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Output tokens per second",
+      "description": "Successful completion tokens reported by vLLM, divided by benchmark wall time.",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "inference-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "suffix: tok/s", "noValue": "N/A", "decimals": 2}, "overrides": []},
+      "options": {"colorMode": "none", "graphMode": "none"},
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "expr": "last_over_time(inference_benchmark_output_tokens_per_second{run_id=\"$run_id\"}[$__range])"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "vLLM queue and running requests",
+      "description": "Waiting and running requests summed across vLLM workers.",
+      "gridPos": {"x": 0, "y": 4, "w": 24, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "inference-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Waiting",
+          "expr": "sum(vllm:num_requests_waiting{job=\"vllm\"})",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Running",
+          "expr": "sum(vllm:num_requests_running{job=\"vllm\"})",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Gateway errors",
+      "description": "Envoy HTTP response statuses on the inference listener and downstream stream resets. Rates use a trailing 20-second window.",
+      "gridPos": {"x": 0, "y": 12, "w": 24, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "inference-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "reqps", "min": 0}, "overrides": []},
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "HTTP 4xx",
+          "expr": "sum(rate(envoy_http_downstream_rq_xx{job=\"envoy\",envoy_response_code_class=\"4\"}[20s]))",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "HTTP 5xx",
+          "expr": "sum(rate(envoy_http_downstream_rq_xx{job=\"envoy\",envoy_response_code_class=\"5\"}[20s]))",
+          "range": true
+        },
+        {
+          "refId": "C",
+          "legendFormat": "Resets received",
+          "expr": "sum(rate(envoy_http_downstream_rq_rx_reset{job=\"envoy\"}[20s]))",
+          "range": true
+        },
+        {
+          "refId": "D",
+          "legendFormat": "Resets sent",
+          "expr": "sum(rate(envoy_http_downstream_rq_tx_reset{job=\"envoy\"}[20s]))",
+          "range": true
+        }
+      ]
+    }
+  ]
+}
