@@ -1,0 +1,42 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 3s
+
+otlp:
+  translation_strategy: NoTranslation
+
+scrape_configs:
+  - job_name: vllm
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          own_namespace: true
+        selectors:
+          - role: pod
+            label: app=vllm-cpu
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_name, __meta_kubernetes_pod_container_port_name, __meta_kubernetes_pod_phase]
+        regex: vllm;http;Running
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  - job_name: envoy
+    metrics_path: /stats/prometheus
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          own_namespace: true
+        selectors:
+          - role: pod
+            label: llm-d-router-gateway=router-epp
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_name, __meta_kubernetes_pod_container_port_name, __meta_kubernetes_pod_phase]
+        regex: envoy-proxy;metrics-19001;Running
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+    metric_relabel_configs:
+      - source_labels: [__name__, envoy_http_conn_manager_prefix]
+        regex: envoy_http_downstream_rq_(xx|rx_reset|tx_reset);http-8081
+        action: keep

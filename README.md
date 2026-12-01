@@ -34,6 +34,27 @@ kubectl --context colima-inference-lab -n inference logs deploy/vllm-cpu
 kubectl --context colima-inference-lab -n inference logs deploy/router-epp -c epp
 ```
 
+### Observe and benchmark the CPU path
+
+`make up` and `make deploy` install Prometheus and Grafana. If the router and worker are already running, use `make observe-deploy` to install or update just the monitoring stack. Run `make observe` in a dedicated terminal to open the dashboard on `http://127.0.0.1:3000` with Viewer access.
+
+In another terminal, run the benchmark at two concurrency levels:
+
+```sh
+make benchmark BENCHMARK_ARGS="--requests 48 --concurrency 1"
+make benchmark BENCHMARK_ARGS="--requests 48 --concurrency 8"
+```
+
+The temporary benchmark pod streams through the same Envoy listener as `make serve`. The default run sends 48 requests with up to eight in flight and a 96-token cap per request. All requests use the same prompt and model. Per-run JSON includes client failure counts, UTC start and end times, and a `grafana_url` that selects the run and zooms to its time window. If you change `GRAFANA_PORT`, pass the same value to `make observe` and `make benchmark`.
+
+- **Completion rate** is the fraction of attempts that receive generated text or reasoning, a normal finish reason, and the terminal `[DONE]` event. The benchmark also reports successful streams per second.
+- **p95 time to first token** is the nearest-rank 95th percentile of elapsed time from the client starting each successful request to its first content or reasoning delta.
+- **Output tokens/sec** is the sum of vLLM's reported completion tokens for successful streams divided by total run wall time. The value is unavailable if any successful stream omits token usage.
+
+Open each run link and compare its results with **vLLM queue and running requests** and **Gateway errors**. The gateway panel shows HTTP 4xx and 5xx responses and stream resets, including traffic from other clients. Use the benchmark JSON to see client failures such as a truncated stream after HTTP 200. The benchmark prints and publishes results even when requests fail, and exits with a failure status if a request fails, usage is missing, or publishing fails.
+
+Prometheus scrapes every five seconds and stores history on a 2 GiB local claim with retention limits of seven days and 1 GB of retained blocks. The dashboard and data source are provisioned from `k8s/observability`. Both services are internal to the cluster, and `make observe` binds Grafana to loopback.
+
 ## Stage 2 — Apple GPU inference on demand
 
 On Apple Silicon with macOS 15 or newer, run the following when you want to try the GPU. The first invocation installs the upstream stable Homebrew formula and downloads a separate small model. vLLM-Metal runs in the foreground on macOS, where it can access Metal and unified memory. [vLLM-Metal installation and examples](https://github.com/vllm-project/vllm-metal)
@@ -46,6 +67,8 @@ make metal-smoke
 
 Point the same client at `http://127.0.0.1:8001/v1` with model ID `lab`. This endpoint calls Qwen3.5-0.8B directly on the host. Requests to port 8000 continue through llm-d to the CPU model. The different default models make this a functional comparison. For performance measurements, select matching weights, precision, prompts and generation limits on both paths. Override the native model with `make metal METAL_MODEL=...`. The Metal formula follows the stable Homebrew release available at installation time.
 
-## Stop and resume
+## Stop, resume, or destroy
 
-Ctrl-C stops each foreground server or port-forward. Run `make stop` to shut down the lab VM and retain its model cache. Resume with `make up` and `make serve`. To permanently discard the cluster and its volumes, explicitly run `colima delete --profile inference-lab`. The native model cache lives separately under the host's Hugging Face cache directory.
+Ctrl-C stops each foreground server or port-forward. Run `make stop` to shut down the lab VM and retain its data. Resume with `make up` and `make serve`.
+
+Run `make destroy` and confirm Colima's prompt to permanently delete the `inference-lab` VM and its runtime data, including the Kubernetes cluster, model cache, and Prometheus history. The next `make up` provisions a fresh lab. The native Metal installation and its model cache live on the host, outside the Colima profile.
