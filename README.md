@@ -2,7 +2,7 @@
 
 Start with a single K3s node in a dedicated Colima profile. A request goes from your Mac through a loopback port-forward to Envoy. The llm-d endpoint picker selects a ready vLLM worker from the Kubernetes InferencePool. The worker generates tokens on the VM's ARM CPUs. One replica lets you learn the request path, inspect the pool and watch model startup before experimenting with scheduling across replicas. [llm-d router](https://github.com/llm-d/llm-d-router/tree/v1.0.0/config/charts) · [vLLM CPU backend](https://docs.vllm.ai/en/stable/getting_started/installation/cpu/)
 
-## Stage 1 — CPU inference in Kubernetes
+## Stage 1: CPU inference in Kubernetes
 
 Use native arm64 macOS, Homebrew and Make (included with the Xcode Command Line Tools). Install the CLI dependencies once. The first deployment needs internet access for K3s, container images, CRDs, the Helm chart and public model weights.
 
@@ -55,7 +55,7 @@ Open each run link and compare its results with **vLLM queue and running request
 
 Prometheus scrapes every five seconds and stores history on a 2 GiB local claim with retention limits of seven days and 1 GB of retained blocks. The dashboard and data source are provisioned from `k8s/observability`. Both services are internal to the cluster, and `make observe` binds Grafana to loopback.
 
-## Stage 2 — Apple GPU inference on demand
+## Stage 2: Apple GPU inference on demand
 
 On Apple Silicon with macOS 15 or newer, run the following when you want to try the GPU. The first invocation installs the upstream stable Homebrew formula and downloads a separate small model. vLLM-Metal runs in the foreground on macOS, where it can access Metal and unified memory. [vLLM-Metal installation and examples](https://github.com/vllm-project/vllm-metal)
 
